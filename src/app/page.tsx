@@ -1,66 +1,72 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { supabase } from '@/lib/supabase';
+import { getExchangeRates } from '@/lib/actions';
+import AddExpenseForm from '@/components/AddExpenseForm';
+import SyncRatesButton from '@/components/SyncRatesButton';
+import '@/components/components.css';
 
-export default function Home() {
+export const dynamic = 'force-dynamic';
+
+async function getExpenses() {
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*')
+    .order('date', { ascending: false })
+    .order('created_at', { ascending: false });
+  
+  if (error) return [];
+  return data;
+}
+
+export default async function HomePage() {
+  const expenses = await getExpenses();
+  const rates = await getExchangeRates();
+
+  const totalKrw = expenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="container">
+      <header style={{ marginBottom: 'var(--spacing-xl)', textAlign: 'center' }}>
+        <h2 style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: 'var(--spacing-xs)' }}>
+          총 지출액
+        </h2>
+        <h1 style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--primary)' }}>
+          ₩ {totalKrw.toLocaleString()}
+        </h1>
+        <SyncRatesButton />
+      </header>
+
+      <AddExpenseForm initialRates={rates} />
+
+      <section>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 'var(--spacing-md)' }}>
+          최근 지출 내역
+        </h2>
+        <div className="expenseList">
+          {expenses.length === 0 ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 'var(--spacing-xl)' }}>
+              아직 기록된 지출이 없습니다.
+            </p>
+          ) : (
+            expenses.map((expense) => {
+              const originalAmount = expense.amount / expense.exchange_rate;
+              return (
+                <div key={expense.id} className="expenseItem card">
+                  <div className="expenseInfo">
+                    <h3>{expense.item}</h3>
+                    <p>{expense.category} • {expense.date}</p>
+                  </div>
+                  <div className="expenseAmount">
+                    <div className="mainAmount">₩ {Number(expense.amount).toLocaleString()}</div>
+                    <div className="subAmount">
+                      {expense.original_currency} {originalAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
